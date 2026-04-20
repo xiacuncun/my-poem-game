@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no"
+  />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="format-detection" content="telephone=no,email=no,address=no" />
+  <title>灯下棋声 - 岁岁锋芒</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --gold: #c9a063;
+      --gold-dim: #5c4a30;
+      --paper: #d9c5b2;
+      --ink: #1a1a1a;
+      --candle: #ff6a00;
+      --accent: #e8c78f;
+      --danger: #b85c38;
+      --seal-red: #8b0000;
+
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+
+      --stage-h: 100vh;
+    }
+
+    @supports (height: 100dvh) {
+      :root {
+        --stage-h: 100dvh;
+      }
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      user-select: none;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--gold);
+      font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", "SimSun", serif;
+      touch-action: manipulation;
+    }
+
+    body {
+      position: fixed;
+      inset: 0;
+    }
+
+    #main-stage {
+      position: relative;
+      width: 100%;
+      height: var(--stage-h);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: radial-gradient(circle at center, #1a1510 0%, #0a0a0a 100%);
+      overflow: hidden;
+      padding:
+        calc(10px + var(--safe-top))
+        calc(14px + var(--safe-right))
+        calc(14px + var(--safe-bottom))
+        calc(14px + var(--safe-left));
+    }
+
+    #dust-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0.35;
+    }
+
+    .act {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 10;
+      padding:
+        calc(16px + var(--safe-top))
+        calc(16px + var(--safe-right))
+        calc(16px + var(--safe-bottom))
+        calc(16px + var(--safe-left));
+    }
+
+    .active-act {
+      display: flex;
+    }
+
+    .narrative {
+      position: absolute;
+      top: calc(7% + var(--safe-top));
+      width: 100%;
+      text-align: center;
+      font-size: clamp(14px, 3.8vw, 17px);
+      letter-spacing: 0.22em;
+      line-height: 1.9;
+      padding: 0 24px;
+      opacity: 0;
+    }
+
+    /* 第一幕 */
+    #initiation {
+      position: absolute;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: var(--bg);
+      gap: 18px;
+      padding:
+        calc(24px + var(--safe-top))
+        calc(20px + var(--safe-right))
+        calc(24px + var(--safe-bottom))
+        calc(20px + var(--safe-left));
+    }
+
+    .input-panel {
+      width: min(320px, 86vw);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      align-items: center;
+    }
+
+    input {
+      width: 100%;
+      min-height: 48px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--gold-dim);
+      color: var(--gold);
+      padding: 12px 10px;
+      font-family: inherit;
+      outline: none;
+      text-align: center;
+      font-size: 16px;
+      letter-spacing: 2px;
+      border-radius: 0;
+    }
+
+    input::placeholder {
+      color: rgba(201, 160, 99, 0.46);
+    }
+
+    .btn-save {
+      width: 100%;
+      min-height: 46px;
+      margin-top: 6px;
+      background: transparent;
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      padding: 10px;
+      cursor: pointer;
+      letter-spacing: 0.35em;
+      transition: all 0.3s ease;
+      font-family: inherit;
+      font-size: 15px;
+    }
+
+    .btn-save:active {
+      transform: scale(0.98);
+    }
+
+    .hint-text {
+      font-size: 12px;
+      letter-spacing: 2px;
+      color: var(--gold-dim);
+      min-height: 18px;
+      text-align: center;
+      transition: 0.3s;
+    }
+
+    .hint-text.error {
+      color: var(--danger);
+    }
+
+    /* 第二幕 */
+    .go-board-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      width: 100%;
+      margin-top: 18px;
+    }
+
+    .go-board {
+      position: relative;
+      width: min(88vw, 340px);
+      aspect-ratio: 1 / 1;
+      background: #15110d;
+      border: 4px solid #2a221a;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+      overflow: hidden;
+      border-radius: 4px;
+    }
+
+    .go-board::before {
+      content: "";
+      position: absolute;
+      inset: 14px;
+      background-image:
+        linear-gradient(var(--gold-dim) 1px, transparent 1px),
+        linear-gradient(90deg, var(--gold-dim) 1px, transparent 1px);
+      background-size: calc(100% / 8) calc(100% / 8);
+      opacity: 0.22;
+      pointer-events: none;
+    }
+
+    .stone {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      position: absolute;
+      transform: translate(-50%, -50%);
+      z-index: 2;
+      box-shadow: 2px 2px 8px rgba(0, 0, 0, 0.5);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease, background 0.25s ease;
+    }
+
+    .stone.white {
+      background: radial-gradient(circle at 30% 30%, #fff, #9d9d9d);
+    }
+
+    .stone.black {
+      background: radial-gradient(circle at 30% 30%, #444, #000);
+    }
+
+    .stone.target {
+      cursor: pointer;
+      box-shadow: 0 0 0 1px rgba(201, 160, 99, 0.14), 2px 2px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    .stone.target:active {
+      transform: translate(-50%, -50%) scale(0.94);
+    }
+
+    .stone.done {
+      background: radial-gradient(circle at 30% 30%, #fffdf7, #d8bd89);
+      box-shadow: 0 0 15px rgba(232, 199, 143, 0.7), 0 0 24px rgba(232, 199, 143, 0.28);
+    }
+
+    .stone.wrong {
+      animation: shake 0.28s ease;
+      box-shadow: 0 0 12px rgba(184, 92, 56, 0.5);
+    }
+
+    @keyframes shake {
+      0% { transform: translate(-50%, -50%) translateX(0); }
+      25% { transform: translate(-50%, -50%) translateX(-3px); }
+      50% { transform: translate(-50%, -50%) translateX(3px); }
+      75% { transform: translate(-50%, -50%) translateX(-2px); }
+      100% { transform: translate(-50%, -50%) translateX(0); }
+    }
+
+    .sub-hint {
+      font-size: 13px;
+      color: var(--gold-dim);
+      letter-spacing: 2px;
+      text-align: center;
+      min-height: 22px;
+      line-height: 1.8;
+      padding: 0 20px;
+      max-width: 92vw;
+    }
+
+    .progress-dots {
+      display: flex;
+      gap: 8px;
+      margin-top: -2px;
+    }
+
+    .progress-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      border: 1px solid var(--gold-dim);
+      background: transparent;
+      transition: 0.2s ease;
+    }
+
+    .progress-dot.done {
+      background: var(--accent);
+      border-color: var(--accent);
+      box-shadow: 0 0 8px rgba(232, 199, 143, 0.45);
+    }
+
+    .candle {
+      position: absolute;
+      bottom: calc(9% + var(--safe-bottom));
+      right: calc(9% + var(--safe-right));
+      width: 2px;
+      height: 40px;
+      background: #333;
+      pointer-events: none;
+    }
+
+    .flame {
+      position: absolute;
+      top: -15px;
+      left: -4px;
+      width: 10px;
+      height: 18px;
+      background: var(--candle);
+      border-radius: 50% 50% 20% 20%;
+      filter: blur(1px);
+      box-shadow: 0 0 15px var(--candle);
+      animation: flicker 0.1s infinite alternate;
+    }
+
+    @keyframes flicker {
+      0% { transform: scale(1) rotate(-1deg); opacity: 0.9; }
+      100% { transform: scale(1.1) rotate(1deg); opacity: 1; }
+    }
+
+    /* 第三幕：诗锁 */
+    .poetry-lock {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      align-items: center;
+      position: relative;
+      padding-top: 56px;
+    }
+
+    .poetry-row {
+      width: min(94vw, 430px);
+      height: 52px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: pan-x;
+    }
+
+    .poetry-row:active {
+      cursor: grabbing;
+    }
+
+    .row-strip {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      white-space: nowrap;
+      will-change: transform;
+    }
+
+    .char {
+      width: 32px;
+      text-align: center;
+      font-size: clamp(20px, 5vw, 24px);
+      color: var(--gold-dim);
+      transition: all 0.18s ease;
+      flex: 0 0 auto;
+    }
+
+    .char.current {
+      transform: scale(1.15);
+    }
+
+    .char.correct {
+      color: #ffffff;
+      transform: scale(1.34);
+      text-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
+    }
+
+    .selection-box {
+      position: absolute;
+      width: 52px;
+      height: 244px;
+      border: 1px solid var(--gold);
+      background: rgba(201, 160, 99, 0.05);
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -42%);
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    /* 第四幕：信笺 */
+    #letter-scene {
+      position: relative;
+      width: min(92vw, 360px);
+      height: min(68vh, 470px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin-top: 10px;
+    }
+
+    #letter-envelope {
+      position: relative;
+      width: min(78vw, 290px);
+      height: min(52vw, 196px);
+      max-height: 196px;
+      cursor: pointer;
+      transform-style: preserve-3d;
+    }
+
+    .envelope-back {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, #d7c0aa 0%, #c9b097 100%);
+      border: 1px solid rgba(80, 55, 32, 0.22);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+      border-radius: 3px;
+    }
+
+    .envelope-back::before,
+    .envelope-back::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .envelope-back::before {
+      background: linear-gradient(135deg, transparent 49.5%, rgba(90, 60, 35, 0.14) 50%, transparent 50.5%);
+    }
+
+    .envelope-back::after {
+      background: linear-gradient(225deg, transparent 49.5%, rgba(90, 60, 35, 0.08) 50%, transparent 50.5%);
+    }
+
+    .envelope-flap {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 58%;
+      background: linear-gradient(180deg, #dfc8b2 0%, #ccb399 100%);
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      transform-origin: top center;
+      z-index: 4;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+      backface-visibility: hidden;
+    }
+
+    .letter-paper {
+      position: absolute;
+      left: 50%;
+      bottom: 12px;
+      width: min(69vw, 250px);
+      min-height: min(86vw, 340px);
+      max-height: min(86vw, 340px);
+      transform: translateX(-50%) translateY(120px);
+      background: linear-gradient(180deg, #f3eadf 0%, #eadccf 100%);
+      color: #2a221c;
+      padding: 28px 22px 60px;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(86, 63, 40, 0.16);
+      opacity: 0;
+      z-index: 2;
+      overflow: hidden;
+      border-radius: 2px;
+    }
+
+    .letter-paper.opened {
+      animation: letterBreath 3.2s ease-in-out infinite;
+    }
+
+    @keyframes letterBreath {
+      0% { transform: translateX(-50%) translateY(-54px) rotate(-0.2deg); }
+      50% { transform: translateX(-50%) translateY(-58px) rotate(0.2deg); }
+      100% { transform: translateX(-50%) translateY(-54px) rotate(-0.2deg); }
+    }
+
+    .paper-glow {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 30% 20%, rgba(255,255,255,0.22), transparent 45%),
+        radial-gradient(circle at 70% 65%, rgba(201,160,99,0.10), transparent 42%);
+      pointer-events: none;
+    }
+
+    .letter-text {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      align-items: center;
+      justify-content: center;
+      min-height: 200px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    .blessing-line {
+      font-size: clamp(18px, 5.1vw, 22px);
+      letter-spacing: 0.18em;
+      line-height: 1.9;
+      display: flex;
+      gap: 2px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .blessing-char {
+      opacity: 0;
+      filter: blur(8px);
+      transform: translateY(10px) scale(0.96);
+      animation: blessingFloat 3.8s ease-in-out infinite;
+    }
+
+    .blessing-char.show {
+      opacity: 1;
+      filter: blur(0);
+      transform: translateY(0) scale(1);
+      transition:
+        opacity 0.9s ease,
+        filter 1.1s ease,
+        transform 1s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes blessingFloat {
+      0% { transform: translateY(0px); opacity: 0.92; }
+      50% { transform: translateY(-3px); opacity: 1; }
+      100% { transform: translateY(0px); opacity: 0.92; }
+    }
+
+    .seal-final {
+      position: absolute;
+      right: 18px;
+      bottom: 16px;
+      width: 40px;
+      height: 40px;
+      border: 2px solid var(--seal-red);
+      color: var(--seal-red);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-weight: bold;
+      font-size: 14px;
+      opacity: 0;
+      transform: scale(1.8) rotate(-8deg);
+      background: rgba(139, 0, 0, 0.03);
+      z-index: 2;
+    }
+
+    #open-hint {
+      position: absolute;
+      bottom: calc(11% + var(--safe-bottom));
+      letter-spacing: 0.25em;
+      color: var(--gold);
+      border-bottom: 1px solid rgba(201,160,99,0.3);
+      padding-bottom: 8px;
+      animation: pulse 2s infinite;
+      font-size: clamp(12px, 3.6vw, 15px);
+      text-align: center;
+      max-width: 88vw;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.3; transform: scale(1); }
+      50% { opacity: 0.85; transform: scale(1.05); }
+    }
+
+    #easter-egg {
+      position: absolute;
+      bottom: calc(4% + var(--safe-bottom));
+      font-size: 12px;
+      opacity: 0;
+      pointer-events: none;
+      letter-spacing: 2px;
+      color: var(--gold-dim);
+      text-align: center;
+    }
+
+    @media (max-width: 390px) {
+      .narrative {
+        top: calc(6% + var(--safe-top));
+        font-size: 14px;
+      }
+
+      .poetry-lock {
+        gap: 14px;
+        padding-top: 52px;
+      }
+
+      .selection-box {
+        height: 222px;
+      }
+
+      .letter-paper {
+        padding: 24px 18px 56px;
+      }
+
+      .letter-text {
+        min-height: 188px;
+      }
+
+      .blessing-line {
+        letter-spacing: 0.14em;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="main-stage">
+    <canvas id="dust-canvas"></canvas>
+
+    <section id="initiation">
+      <div class="input-panel">
+        <input type="text" id="user-name" placeholder="君之雅名" maxlength="12" />
+        <button class="btn-save" id="save-btn">入 局</button>
+        <div class="hint-text" id="password-hint"></div>
+      </div>
+    </section>
+
+    <section class="act" id="act1">
+      <div class="narrative" id="narr1">棋局已候，请寻“三”之落子。</div>
+      <div class="go-board-wrap">
+        <div class="go-board" id="board"></div>
+        <div class="progress-dots" id="step-dots">
+          <div class="progress-dot"></div>
+          <div class="progress-dot"></div>
+          <div class="progress-dot"></div>
+        </div>
+        <div class="sub-hint" id="board-hint">依次点亮那三枚关键棋子</div>
+      </div>
+      <div class="candle"><div class="flame" id="flame"></div></div>
+    </section>
+
+    <section class="act" id="act2">
+      <div class="narrative" id="poetry-title" style="top: calc(8% + var(--safe-top)); opacity: 1;">
+        滑动诗行，寻此诗眼
+      </div>
+      <div class="selection-box"></div>
+      <div class="poetry-lock" id="poetry-lock"></div>
+    </section>
+
+    <section class="act" id="act3">
+      <div id="open-hint">轻触信笺，见字如晤</div>
+
+      <div id="letter-scene">
+        <div id="letter-envelope">
+          <div class="envelope-back"></div>
+          <div class="envelope-flap" id="envelope-flap"></div>
+          <div class="letter-paper" id="letter-paper">
+            <div class="paper-glow"></div>
+            <div class="letter-text" id="scroll-text"></div>
+            <div class="seal-final" id="seal-final">愿</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="easter-egg">此页此意，只寄于你。</div>
+    </section>
+  </div>
+
+  <script>
+    const PASSWORD = "测试";
+    const FINAL_LINES = ["愿君岁岁锋芒在", "再弈人间万里春"];
+
+    const state = {
+      step: 0,
+      boardSolvedCount: 0,
+      act3Opened: false,
+      dusts: [],
+      rows: [],
+      lockSuccessPending: false
+    };
+
+    const boardHints = [
+      "先落第一子，试探此局。",
+      "第二子已近，棋意渐明。",
+      "最后一子，三划便成。"
+    ];
+
+    const lockData = [
+      { text: "今朝岁岁添新辰", target: "岁" },
+      { text: "愿君岁岁常欢愉", target: "岁" },
+      { text: "心有锋芒自少年", target: "锋" },
+      { text: "不负韶华露锋芒", target: "芒" }
+    ];
+
+    const els = {
+      initiation: document.getElementById("initiation"),
+      saveBtn: document.getElementById("save-btn"),
+      passwordHint: document.getElementById("password-hint"),
+      userName: document.getElementById("user-name"),
+      act1: document.getElementById("act1"),
+      act2: document.getElementById("act2"),
+      act3: document.getElementById("act3"),
+      narr1: document.getElementById("narr1"),
+      board: document.getElementById("board"),
+      boardHint: document.getElementById("board-hint"),
+      flame: document.getElementById("flame"),
+      stepDots: [...document.querySelectorAll(".progress-dot")],
+      poetryLock: document.getElementById("poetry-lock"),
+      openHint: document.getElementById("open-hint"),
+      easterEgg: document.getElementById("easter-egg"),
+      dustCanvas: document.getElementById("dust-canvas")
+    };
+
+    function cacheAct3Els() {
+      els.letterEnvelope = document.getElementById("letter-envelope");
+      els.envelopeFlap = document.getElementById("envelope-flap");
+      els.letterPaper = document.getElementById("letter-paper");
+      els.scrollText = document.getElementById("scroll-text");
+      els.sealFinal = document.getElementById("seal-final");
+    }
+
+    cacheAct3Els();
+
+    function setViewportHeightVar() {
+      const vh = window.innerHeight * 0.01;
+      document.documentElement.style.setProperty("--vh-fix", `${vh}px`);
+    }
+
+    function getClientX(e) {
+      if (e.touches && e.touches.length) return e.touches[0].clientX;
+      if (e.changedTouches && e.changedTouches.length) return e.changedTouches[0].clientX;
+      return e.clientX;
+    }
+
+    function showAct(el) {
+      el.classList.add("active-act");
+      gsap.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.8 });
+    }
+
+    function hideAct(el, cb) {
+      gsap.to(el, {
+        opacity: 0,
+        duration: 0.7,
+        onComplete: () => {
+          el.classList.remove("active-act");
+          el.style.opacity = "";
+          cb && cb();
+        }
+      });
+    }
+
+    function preventMobileGestures() {
+      document.addEventListener("gesturestart", (e) => e.preventDefault());
+      document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
+      document.addEventListener("touchmove", (e) => {
+        if (e.scale && e.scale !== 1) e.preventDefault();
+      }, { passive: false });
+    }
+
+    /* 第一幕 */
+    function initPassword() {
+      els.saveBtn.addEventListener("click", tryEnter);
+      els.userName.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") tryEnter();
+      });
+    }
+
+    function tryEnter() {
+      const value = els.userName.value.trim();
+      if (value === PASSWORD) {
+        els.passwordHint.textContent = "";
+        gsap.to(els.initiation, {
+          opacity: 0,
+          duration: 0.8,
+          onComplete: () => {
+            els.initiation.style.display = "none";
+            startAct1();
+          }
+        });
+      } else {
+        els.passwordHint.textContent = "雅名未合，尚不可入局";
+        els.passwordHint.classList.add("error");
+        gsap.fromTo(
+          els.userName,
+          { x: -8 },
+          { x: 8, duration: 0.05, repeat: 3, yoyo: true, clearProps: "x" }
+        );
+      }
+    }
+
+    /* 第二幕：棋局 */
+    function startAct1() {
+      showAct(els.act1);
+      gsap.to(els.narr1, { opacity: 1, duration: 1.1 });
+      buildBoardPuzzle();
+    }
+
+    function createStone(parent, x, y, isWhite, extraClass = "") {
+      const stone = document.createElement("div");
+      stone.className = `stone ${isWhite ? "white" : "black"} ${extraClass}`.trim();
+      stone.style.left = `${x}px`;
+      stone.style.top = `${y}px`;
+      parent.appendChild(stone);
+      return stone;
+    }
+
+    function buildBoardPuzzle() {
+      els.board.innerHTML = "";
+      state.boardSolvedCount = 0;
+      state.step = 0;
+      updateBoardProgress();
+
+      const rect = els.board.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      const gridPoints = [];
+      const pad = 26;
+      const cellX = (w - pad * 2) / 8;
+      const cellY = (h - pad * 2) / 8;
+
+      for (let row = 0; row < 9; row++) {
+        for (let col = 0; col < 9; col++) {
+          gridPoints.push({ x: pad + col * cellX, y: pad + row * cellY });
+        }
+      }
+
+      [3, 8, 11, 17, 24, 28, 40, 49, 57, 63, 70].forEach((idx, i) => {
+        createStone(els.board, gridPoints[idx].x, gridPoints[idx].y, i % 2 === 0);
+      });
+
+      const targets = [30, 31, 32].map((idx, order) => {
+        const stone = createStone(
+          els.board,
+          gridPoints[idx].x,
+          gridPoints[idx].y,
+          false,
+          "target"
+        );
+        stone.dataset.order = order;
+        return stone;
+      });
+
+      gsap.fromTo(
+        targets,
+        { filter: "brightness(1)" },
+        {
+          filter: "brightness(1.35)",
+          duration: 0.8,
+          repeat: 1,
+          yoyo: true,
+          stagger: 0.12
+        }
+      );
+
+      targets.forEach(stone => {
+        stone.addEventListener("click", () => handleTargetStone(stone));
+        stone.addEventListener("touchend", (e) => {
+          e.preventDefault();
+          handleTargetStone(stone);
+        }, { passive: false });
+      });
+    }
+
+    function handleTargetStone(stone) {
+      const order = Number(stone.dataset.order);
+      if (order !== state.step) {
+        stone.classList.add("wrong");
+        setTimeout(() => stone.classList.remove("wrong"), 260);
+        els.boardHint.textContent = "不是这一子，换一处再试。";
+        return;
+      }
+
+      stone.classList.add("done");
+      gsap.fromTo(stone, { scale: 1 }, { scale: 1.12, duration: 0.15, yoyo: true, repeat: 1 });
+      gsap.fromTo(els.flame, { scale: 1.4, x: 2 }, { scale: 1, x: 0, duration: 0.35 });
+
+      state.step++;
+      state.boardSolvedCount++;
+      updateBoardProgress();
+
+      if (state.step < 3) els.boardHint.textContent = boardHints[state.step - 1];
+
+      if (state.step === 3) {
+        els.boardHint.textContent = "三子既明，此局可解。";
+        setTimeout(() => hideAct(els.act1, startAct2), 1000);
+      }
+    }
+
+    function updateBoardProgress() {
+      els.stepDots.forEach((dot, i) => {
+        if (i < state.boardSolvedCount) dot.classList.add("done");
+        else dot.classList.remove("done");
+      });
+    }
+
+    /* 第三幕：诗锁 */
+    function startAct2() {
+      showAct(els.act2);
+      buildPoetryRows();
+    }
+
+    function buildPoetryRows() {
+      els.poetryLock.innerHTML = "";
+      state.rows = [];
+      state.lockSuccessPending = false;
+
+      lockData.forEach((data) => {
+        const row = document.createElement("div");
+        row.className = "poetry-row";
+
+        const strip = document.createElement("div");
+        strip.className = "row-strip";
+
+        const content = `${data.text}　${data.text}`;
+        content.split("").forEach(ch => {
+          const span = document.createElement("div");
+          span.className = "char";
+          span.textContent = ch;
+          strip.appendChild(span);
+        });
+
+        row.appendChild(strip);
+        els.poetryLock.appendChild(row);
+
+        const rowState = {
+          row,
+          strip,
+          target: data.target,
+          solved: false,
+          dragging: false,
+          startX: 0,
+          currentX: -40 - Math.random() * 90
+        };
+
+        strip.style.transform = `translateX(${rowState.currentX}px)`;
+        bindRowDrag(rowState);
+        state.rows.push(rowState);
+
+        requestAnimationFrame(() => updateRowHighlight(rowState));
+      });
+    }
+
+    function bindRowDrag(rs) {
+      const onStart = (e) => {
+        rs.dragging = true;
+        rs.startX = getClientX(e);
+      };
+
+      const onMove = (e) => {
+        if (!rs.dragging) return;
+        const x = getClientX(e);
+        const dx = x - rs.startX;
+        rs.startX = x;
+        rs.currentX += dx;
+        rs.strip.style.transform = `translateX(${rs.currentX}px)`;
+        updateRowHighlight(rs);
+      };
+
+      const onEnd = () => {
+        if (!rs.dragging) return;
+        rs.dragging = false;
+        checkLock();
+      };
+
+      rs.row.addEventListener("mousedown", onStart);
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onEnd);
+
+      rs.row.addEventListener("touchstart", onStart, { passive: true });
+      window.addEventListener("touchmove", onMove, { passive: true });
+      window.addEventListener("touchend", onEnd);
+      window.addEventListener("touchcancel", onEnd);
+    }
+
+    function updateRowHighlight(rs) {
+      const chars = [...rs.strip.querySelectorAll(".char")];
+      const centerX = window.innerWidth / 2;
+      let nearest = null;
+      let minDist = Infinity;
+
+      chars.forEach(charEl => {
+        charEl.classList.remove("current", "correct");
+        const rect = charEl.getBoundingClientRect();
+        const dist = Math.abs((rect.left + rect.width / 2) - centerX);
+        if (dist < minDist) {
+          minDist = dist;
+          nearest = charEl;
+        }
+      });
+
+      if (nearest && nearest.textContent === rs.target) {
+        nearest.classList.add("correct");
+        rs.solved = true;
+      } else if (nearest) {
+        nearest.classList.add("current");
+        rs.solved = false;
+      }
+    }
+
+    function checkLock() {
+      if (state.lockSuccessPending) return;
+      if (state.rows.every(row => row.solved)) {
+        state.lockSuccessPending = true;
+        setTimeout(() => {
+          if (state.rows.every(row => row.solved)) {
+            hideAct(els.act2, startAct3);
+          } else {
+            state.lockSuccessPending = false;
+          }
+        }, 350);
+      }
+    }
+
+    /* 第四幕：信笺 */
+    function startAct3() {
+      state.act3Opened = false;
+      showAct(els.act3);
+
+      const candle = document.querySelector(".candle");
+      if (candle) els.act3.appendChild(candle);
+
+      els.openHint.style.display = "block";
+      els.easterEgg.style.opacity = 0;
+
+      const oldEnvelope = document.getElementById("letter-envelope");
+      const newEnvelope = oldEnvelope.cloneNode(true);
+      oldEnvelope.parentNode.replaceChild(newEnvelope, oldEnvelope);
+
+      cacheAct3Els();
+
+      els.scrollText.innerHTML = "";
+      els.sealFinal.style.opacity = 0;
+
+      gsap.set(els.envelopeFlap, { rotateX: 0 });
+      gsap.set(els.letterPaper, {
+        opacity: 0,
+        xPercent: -50,
+        y: 0,
+        scale: 1,
+        rotate: 0
+      });
+      els.letterPaper.classList.remove("opened");
+
+      const openOnce = (e) => {
+        e.preventDefault();
+        openLetter();
+      };
+
+      els.letterEnvelope.addEventListener("click", openOnce, { once: true });
+      els.letterEnvelope.addEventListener("touchend", openOnce, { once: true, passive: false });
+    }
+
+    function openLetter() {
+      if (state.act3Opened) return;
+      state.act3Opened = true;
+
+      els.openHint.style.display = "none";
+
+      gsap.to(els.envelopeFlap, {
+        rotateX: 180,
+        duration: 0.9,
+        ease: "power2.inOut"
+      });
+
+      gsap.to(els.letterPaper, {
+        opacity: 1,
+        y: -175,
+        duration: 1.15,
+        ease: "power3.out",
+        onComplete: () => {
+          els.letterPaper.classList.add("opened");
+          renderLetterMessage();
+        }
+      });
+    }
+
+    function renderLetterMessage() {
+      els.scrollText.innerHTML = "";
+      let delay = 220;
+
+      FINAL_LINES.forEach((lineText, lineIndex) => {
+        const line = document.createElement("div");
+        line.className = "blessing-line";
+
+        [...lineText].forEach((ch, charIndex) => {
+          const span = document.createElement("span");
+          span.className = "blessing-char";
+          span.textContent = ch;
+
+          const floatDelay = ((lineIndex * 0.23) + (charIndex * 0.07)).toFixed(2);
+          span.style.animationDelay = `${floatDelay}s`;
+
+          line.appendChild(span);
+
+          setTimeout(() => {
+            span.classList.add("show");
+          }, delay);
+
+          delay += 140;
+        });
+
+        els.scrollText.appendChild(line);
+      });
+
+      setTimeout(() => {
+        gsap.to(els.sealFinal, {
+          opacity: 0.9,
+          scale: 1,
+          rotate: -8,
+          duration: 0.45,
+          ease: "power2.out"
+        });
+
+        setTimeout(() => {
+          gsap.to(els.easterEgg, { opacity: 0.6, duration: 1.2 });
+        }, 900);
+      }, delay + 180);
+    }
+
+    /* 尘埃 */
+    function initDust() {
+      const canvas = els.dustCanvas;
+      const ctx = canvas.getContext("2d");
+
+      function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+
+      resizeCanvas();
+
+      state.dusts = [];
+      for (let i = 0; i < 50; i++) {
+        state.dusts.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          vx: (Math.random() - 0.5) * 0.3,
+          vy: (Math.random() - 0.5) * 0.3,
+          r: Math.random() * 1.5
+        });
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "rgba(201, 160, 99, 0.2)";
+
+        state.dusts.forEach(d => {
+          d.x += d.vx;
+          d.y += d.vy;
+
+          if (d.x < 0) d.x = canvas.width;
+          if (d.x > canvas.width) d.x = 0;
+          if (d.y < 0) d.y = canvas.height;
+          if (d.y > canvas.height) d.y = 0;
+
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        requestAnimationFrame(draw);
+      }
+
+      draw();
+
+      window.addEventListener("resize", () => {
+        setViewportHeightVar();
+        resizeCanvas();
+        state.rows.forEach(updateRowHighlight);
+      });
+    }
+
+    setViewportHeightVar();
+    preventMobileGestures();
+    initPassword();
+    initDust();
+  </script>
+</body>
+</html>
